@@ -311,25 +311,25 @@ npm run dev
 
 ## ☁️ Render Deployment Guide (Free Tier)
 
-Everything — frontend, API, worker, PostgreSQL and Redis — is defined in [`render.yaml`](render.yaml) and runs on Render's free tier:
+Frontend, API, worker and Redis are defined in [`render.yaml`](render.yaml) and run on Render's free tier. PostgreSQL is a free Supabase project:
 
 | Service | Render type | URL |
 | :--- | :--- | :--- |
 | `outbox-scheduler-web` | Static site (React/Vite) | `https://outbox-scheduler-web.onrender.com` |
 | `outbox-scheduler-api` | Web service (Express API + BullMQ worker in one process) | `https://outbox-scheduler-api-oj4g.onrender.com` |
 | `outbox-scheduler-redis` | Key Value (Redis, `noeviction`) | internal |
-| `outbox-scheduler-db` | PostgreSQL | internal |
+| `outbox-email-scheduler` (Supabase) | PostgreSQL | Session pooler, port 5432 |
 
 ### Deploy
 1. Open **https://render.com/deploy?repo=https://github.com/chakradhar91085/outbox-email-scheduler** (or Dashboard → **New → Blueprint** → pick this repo).
-2. Fill in the secret values when prompted: `CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`, `RESEND_API_KEY`, `VITE_CLERK_PUBLISHABLE_KEY`.
+2. Fill in the secret values when prompted: `DATABASE_URL` (Supabase Session pooler string), `CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`, `RESEND_API_KEY`, `VITE_CLERK_PUBLISHABLE_KEY`.
 3. Click **Apply**. Prisma migrations run automatically on each API start (`prisma migrate deploy`).
 
 ### Free-tier notes
 - **Email**: free web services block outbound SMTP, so production uses `EMAIL_PROVIDER=resend` (HTTPS API). Without a verified domain, Resend only delivers to your own Resend account email.
 - **Worker**: free tier has no background workers, so `RUN_WORKER_IN_API=true` starts the BullMQ worker inside the API process. Locally, `npm run worker` still runs it separately.
-- **Sleep**: free web services sleep after 15 min idle; `.github/workflows/keep-alive.yml` pings `/health` every 10 min so scheduled jobs fire on time.
-- **Database**: free Render PostgreSQL expires 30 days after creation. For a permanent free DB, create one on [Neon](https://neon.tech) and replace `DATABASE_URL` on the API service.
+- **Sleep**: free web services sleep after 15 min idle; `.github/workflows/keep-alive.yml` pings `/health/db` every 10 min so scheduled jobs fire on time and the database stays awake.
+- **Database**: free Render PostgreSQL expires 30 days after creation, so the database lives on Supabase's free plan instead. Supabase pauses free projects after a week without activity; the keep-alive ping prevents that.
 - **Service names**: if Render assigns a suffixed URL (name taken), update `FRONTEND_URL` / `VITE_API_URL` in the dashboard and the keep-alive URL.
 
 ---
